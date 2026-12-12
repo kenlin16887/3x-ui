@@ -45,18 +45,10 @@ case $PLATFORM in
         MTG_BIN="mtg-linux-${PLATFORM}"
         ;;
 esac
-# The GitHub API rate-limits unauthenticated calls from shared CI IPs, so
-# retry a few times and fall back to a pinned release instead of failing the
-# whole image build on a transient 403.
-MTG_MULTI_VER=""
-for attempt in 1 2 3; do
-    MTG_MULTI_VER=$(curl -sfL "https://api.github.com/repos/mhsanaei/mtg-multi/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
-    [ -n "$MTG_MULTI_VER" ] && break
-    sleep $((attempt * 5))
-done
+MTG_MULTI_VER=$(curl -sfL "https://api.github.com/repos/mhsanaei/mtg-multi/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
 if [ -z "$MTG_MULTI_VER" ]; then
-    MTG_MULTI_VER="v1.17.0"
-    echo "DockerInit: could not resolve the latest mtg-multi release tag; falling back to $MTG_MULTI_VER" >&2
+    echo "DockerInit: could not resolve the latest mtg-multi release tag" >&2
+    exit 1
 fi
 mkdir -p build/bin
 cd build/bin
