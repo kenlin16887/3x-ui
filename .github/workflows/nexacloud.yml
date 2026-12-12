@@ -57,7 +57,13 @@ jobs:
           res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/3x-ui/server?image=1" -H "Authorization: Bearer $OIDC")
           id=$(echo "$res" | jq -r .deploymentId)
           echo "Sending the image to NexaCloud (deployment $id)"
-          docker save nexacloud-app:build | gzip -1 | curl --fail-with-body -sS -X POST -T - "$(echo "$res" | jq -r .uploadUrl)" -H "x-nc-deployment: $id" -H "x-nc-ticket: $(echo "$res" | jq -r .ticket)" -H "x-nc-config: $CFG" -H "content-type: application/gzip"
+          docker save nexacloud-app:build | gzip -1 > "$RUNNER_TEMP/img.gz"
+          ls -l "$RUNNER_TEMP/img.gz"
+          echo "UPLOAD-URL: $(echo "$res" | jq -r .uploadUrl)"
+          curl -sS -D "$RUNNER_TEMP/h2.txt" -o "$RUNNER_TEMP/r2.txt" -X POST -T "$RUNNER_TEMP/img.gz" "$(echo "$res" | jq -r .uploadUrl)" -H "x-nc-deployment: $id" -H "x-nc-ticket: $(echo "$res" | jq -r .ticket)" -H "x-nc-config: $CFG" -H "content-type: application/gzip"
+          echo "=== UPLOAD HEADERS ==="; cat "$RUNNER_TEMP/h2.txt"
+          echo "=== UPLOAD BODY ==="; head -c 400 "$RUNNER_TEMP/r2.txt"; echo
+          if grep -qE '^HTTP/[0-9.]+ (4|5)' "$RUNNER_TEMP/h2.txt"; then echo "::error::upload failed"; exit 1; fi
           echo
           for i in $(seq 1 60); do
             sleep 5
